@@ -58,6 +58,10 @@ import { handleSettingsSyncRequest } from "./settingsSync.js";
 import { startLanDiscovery, stopLanDiscovery } from "./lanDiscovery.js";
 import { isAllowedHost } from "./hostGuard.js";
 import { HAMLIB_MESSAGE_TYPES, HamlibService } from "./hamlib/service.js";
+import {
+  ROTATOR_MESSAGE_TYPES,
+  RotatorService,
+} from "./hamlib/rotatorService.js";
 import { BRIDGE_VERSION, IS_PACKAGED } from "./buildInfo.js";
 
 // ============================================================================
@@ -559,6 +563,51 @@ function stopRotorDetect(): void {
   if (rotorDetectTimer) {
     clearTimeout(rotorDetectTimer);
     rotorDetectTimer = null;
+  }
+}
+
+// Managed rotctld (#5063): the port it answers on while it is the rotor
+// endpoint. Never stored in rotor.json, so stopping it goes back to the
+// stored (or environment) endpoint.
+let managedRotorPort: number | null = null;
+const rotatorService = new RotatorService({
+  onRotatorReady: (port) => {
+    managedRotorPort = port;
+    void switchRotorEndpoint({ host: "127.0.0.1", port });
+  },
+  onRotatorStopped: () => {
+    if (managedRotorPort === null) return;
+    managedRotorPort = null;
+    void loadRotorEndpoint().then(switchRotorEndpoint);
+  },
+  broadcastState: (status) =>
+    broadcast(createMessage(ROTATOR_MESSAGE_TYPES.STATE, status)),
+  log: (level, message, data) => logger[level](message, data),
+  refusal: () => (rotorMode === "off" ? rotorUnavailableReason() : null),
+});
+
+/**
+ * Point the rotor client at another rotctld: drop the old client and
+ * identity, then connect (`BRIDGE_ROTOR=1`) or detect (unset) there.
+ */
+async function switchRotorEndpoint(endpoint: RotorConfig): Promise<void> {
+  stopRotor();
+  stopRotorDetect();
+  rotorEndpoint = endpoint;
+  rotorIdentity = null;
+  if (rotorMode === "on") ensureRotorController();
+  else {
+    await detectRotor();
+    scheduleRotorDetect(ROTOR_DETECT_INTERVAL_MS);
+  }
+  if (!rotorActive()) {
+    // Clients' rotor view follows the endpoint change at once.
+    broadcast(
+      createMessage(
+        MessageTypes.ROTOR_STATUS,
+        withRotorInfo({ connected: false, azimuth: null, elevation: null }),
+      ),
+    );
   }
 }
 
@@ -1373,7 +1422,8 @@ function broadcastDaemonRadioState(status: RigStatus): void {
 
 /**
  * Ports the CAT probe (#5012) must not touch: the ones an Icom answered on,
- * the one the connected radio holds, and the bridge-run rigctld's (#5280).
+ * the one the connected radio holds, and the bridge-run rigctld's (#5280)
+ * and rotctld's (#5063).
  */
 function catScanSkipPortsNow(icomRadios: readonly { port: string }[]): string[] {
   return catScanSkipPorts({
@@ -1383,6 +1433,7 @@ function catScanSkipPortsNow(icomRadios: readonly { port: string }[]): string[] 
         ? lastRigConfig?.icomSerial?.port
         : undefined,
     hamlib: hamlibService,
+    rotator: rotatorService,
   });
 }
 
@@ -3117,6 +3168,40 @@ function routeMessage(client: ConnectedClient, message: MessageEnvelope): void {
       break;
     }
 
+    case ROTATOR_MESSAGE_TYPES.STATUS:
+    case ROTATOR_MESSAGE_TYPES.MODELS:
+    case ROTATOR_MESSAGE_TYPES.START:
+    case ROTATOR_MESSAGE_TYPES.STOP: {
+      rotatorService
+        .handle(message.type, message.payload)
+        .then((reply) =>
+          sendToClient(
+            client,
+            reply.ok
+              ? createMessage(`${message.type}.ack`, reply.payload, message.id)
+              : createMessage(
+                  "error",
+                  { code: reply.code, message: reply.message },
+                  message.id,
+                ),
+          ),
+        )
+        .catch((err: unknown) =>
+          sendToClient(
+            client,
+            createMessage(
+              "error",
+              {
+                code: "HAMLIB_FAILED",
+                message: err instanceof Error ? err.message : String(err),
+              },
+              message.id,
+            ),
+          ),
+        );
+      break;
+    }
+
     case "safety.configure": {
       const payload =
         typeof message.payload === "object" && message.payload !== null
@@ -3540,24 +3625,9 @@ async function handleRotorConfigure(
       error: err instanceof Error ? err.message : String(err),
     });
   }
-  stopRotor();
-  stopRotorDetect();
-  rotorEndpoint = endpoint;
-  rotorIdentity = null;
-  if (rotorMode === "on") ensureRotorController();
-  else {
-    await detectRotor();
-    scheduleRotorDetect(ROTOR_DETECT_INTERVAL_MS);
-  }
-  if (!rotorActive()) {
-    // Clients' rotor view follows the endpoint change at once.
-    broadcast(
-      createMessage(
-        MessageTypes.ROTOR_STATUS,
-        withRotorInfo({ connected: false, azimuth: null, elevation: null }),
-      ),
-    );
-  }
+  // The operator's endpoint replaces a managed rotctld's.
+  managedRotorPort = null;
+  await switchRotorEndpoint(endpoint);
   // Read again after the awaits above: detection may have set it.
   const identity = rotorIdentity as RotatorIdentity | null;
   sendToClient(
@@ -3923,7 +3993,8 @@ function startServer(): void {
     // The rotctld an operator chose at runtime outlives a bridge restart.
     loadRotorEndpoint()
       .then((endpoint) => {
-        if (rotorController || rotorIdentity) return;
+        if (rotorController || rotorIdentity || managedRotorPort !== null)
+          return;
         rotorEndpoint = endpoint;
         if (clients.size > 0) scheduleRotorDetect(0);
       })
@@ -3936,6 +4007,14 @@ function startServer(): void {
         error: err instanceof Error ? err.message : String(err),
       });
     });
+    // And the managed rotctld; its ready hook points the rotor client at it.
+    if (rotorMode !== "off") {
+      rotatorService.bootstrap().catch((err: unknown) => {
+        logger.warn("Managed rotctld bootstrap failed", {
+          error: err instanceof Error ? err.message : String(err),
+        });
+      });
+    }
 
     // Auto-start rig controller (non-blocking — if no rig is found, that is fine)
     startRig().catch((err: unknown) => {
@@ -3983,7 +4062,7 @@ function startServer(): void {
         "static",
         "api",
         "hamlib",
-        ...(rotorMode !== "off" ? ["rotor"] : []),
+        ...(rotorMode !== "off" ? ["rotor", "hamlib-rotator"] : []),
       ],
       staticServerUrl: fs.existsSync(DIST_DIR)
         ? `http://127.0.0.1:${STATIC_PORT}`
@@ -4151,6 +4230,7 @@ function startServer(): void {
     stopWSJTXEmitter();
     // Signals rigctld synchronously; the process exit below does not wait.
     void hamlibService.shutdown();
+    void rotatorService.shutdown();
     stopRotor();
     stopCiv();
     if (icomSpectrumDispose) {

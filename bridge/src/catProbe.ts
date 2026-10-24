@@ -276,6 +276,8 @@ export interface CatPortHolders {
   activeIcomPort?: string;
   /** The bridge-run rigctld (#5011) */
   hamlib?: { heldPorts(): string[] };
+  /** The bridge-run rotctld (#5063) */
+  rotator?: { heldPorts(): string[] };
 }
 
 /** Ports the CAT scan must leave alone. */
@@ -284,6 +286,7 @@ export function catScanSkipPorts(holders: CatPortHolders): string[] {
   if (holders.activeIcomPort) skip.push(holders.activeIcomPort);
   // Opening rigctld's port would change its speed under it (#5280).
   skip.push(...(holders.hamlib?.heldPorts() ?? []));
+  skip.push(...(holders.rotator?.heldPorts() ?? []));
   return skip;
 }
 

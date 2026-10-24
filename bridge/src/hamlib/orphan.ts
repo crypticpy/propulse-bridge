@@ -3,9 +3,10 @@
  * rigctld keeps the radio's serial port open, so every later start would see
  * the radio "not answering". The bridge records its rigctld's pid beside the
  * stored config and, before launching another, ends the one it left behind.
+ * The managed rotctld (#5063) does the same with its own pid file.
  *
- * Only a process whose command line still names rigctld is signalled, so a
- * recycled pid belonging to something else is never touched.
+ * Only a process whose command line still names the daemon is signalled, so
+ * a recycled pid belonging to something else is never touched.
  */
 
 import { execFile } from "node:child_process";
@@ -17,14 +18,18 @@ export function rigctldPidFile(env: NodeJS.ProcessEnv = process.env): string {
   return path.join(path.dirname(managedRigFile(env)), "managed-rigctld.pid");
 }
 
-export async function recordRigctldPid(
+export function rotctldPidFile(env: NodeJS.ProcessEnv = process.env): string {
+  return path.join(path.dirname(managedRigFile(env)), "managed-rotctld.pid");
+}
+
+export async function recordDaemonPid(
   pid: number,
   file = rigctldPidFile(),
 ): Promise<void> {
   await writeFile(file, `${pid}\n`, "utf-8");
 }
 
-export async function clearRigctldPid(file = rigctldPidFile()): Promise<void> {
+export async function clearDaemonPid(file = rigctldPidFile()): Promise<void> {
   await rm(file, { force: true });
 }
 
@@ -64,8 +69,17 @@ const defaultDeps: ReapDeps = {
  * End a rigctld a previous bridge left running. Returns the pid that was
  * signalled, or null when there was nothing (or nothing of ours) to end.
  */
-export async function reapOrphanedRigctld(
+export function reapOrphanedRigctld(
   file = rigctldPidFile(),
+  deps: ReapDeps = defaultDeps,
+): Promise<number | null> {
+  return reapOrphanedDaemon("rigctld", file, deps);
+}
+
+/** End the daemon `tool` whose pid a previous bridge left in `file`. */
+export async function reapOrphanedDaemon(
+  tool: "rigctld" | "rotctld",
+  file: string,
   deps: ReapDeps = defaultDeps,
 ): Promise<number | null> {
   let pid: number;
@@ -74,10 +88,10 @@ export async function reapOrphanedRigctld(
   } catch {
     return null;
   }
-  await clearRigctldPid(file);
+  await clearDaemonPid(file);
   if (!Number.isInteger(pid) || pid <= 1 || pid === process.pid) return null;
   const command = await deps.commandOf(pid);
-  if (!command || !/rigctld/i.test(command)) return null;
+  if (!command || !command.toLowerCase().includes(tool)) return null;
   try {
     deps.kill(pid);
     return pid;

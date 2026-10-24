@@ -1,9 +1,9 @@
 ProPulse Bridge 0.1.0
-Generated from crypticpy/propulse commit bc914b00dbaee0141d3b365a6b928680053fd112
+Generated from crypticpy/propulse commit 9d5448878a4de517fdccb0a891a19911ac5c2b6b
 by scripts/bridge-public.mjs. Do not edit this repository by hand: changes
 are made in the ProPulse repository and published here with each release.
 
-Files copied from that commit (203):
+Files copied from that commit (208):
   LICENSE
   api/_lib/coastDistance.generated.ts
   api/_lib/ductingCoast.ts
@@ -130,11 +130,16 @@ Files copied from that commit (203):
   bridge/src/hamlib/binary.ts
   bridge/src/hamlib/bridgeServer.node-test.ts
   bridge/src/hamlib/fixtures/fake-rigctld.mjs
+  bridge/src/hamlib/fixtures/fake-rotctld.mjs
   bridge/src/hamlib/fixtures/rigctl-l-4.6.5.txt
+  bridge/src/hamlib/fixtures/rotctl-l-4.6.5.txt
   bridge/src/hamlib/hamlib.node-test.ts
   bridge/src/hamlib/managedRigctld.ts
+  bridge/src/hamlib/managedRotctld.ts
   bridge/src/hamlib/models.ts
   bridge/src/hamlib/orphan.ts
+  bridge/src/hamlib/rotatorService.ts
+  bridge/src/hamlib/rotctld.node-test.ts
   bridge/src/hamlib/service.ts
   bridge/src/hamlib/store.ts
   bridge/src/hostGuard.ts

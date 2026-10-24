@@ -1,12 +1,15 @@
 /**
- * Managed rigctld: the bridge starts Hamlib's rig daemon for the radio the
- * operator picked, keeps it healthy, and stops it on shutdown.
+ * Managed Hamlib daemons: the bridge starts Hamlib's rig daemon (rigctld) for
+ * the radio the operator picked, or its rotator daemon (rotctld, #5063) for
+ * the rotator controller, keeps it healthy, and stops it on shutdown.
  *
  * rigctld does not exit when the radio cannot be reached. With a serial port
  * that will not open it keeps listening and never answers; a second rigctld
  * on a port already in use binds anyway. So readiness is "answered `f` with a
- * frequency", never "process is up", and the listening port is chosen by the
- * bridge on 127.0.0.1 (rigctld listens on every interface by default).
+ * frequency" (rotctld: `p` with a position), never "process is up", and the
+ * listening port is chosen by the bridge on 127.0.0.1 (both daemons listen on
+ * every interface by default). rotctld, unlike rigctld, exits when its serial
+ * port will not open; that exit is retried the same way.
  */
 
 import { spawn, type ChildProcess } from "node:child_process";
@@ -39,13 +42,14 @@ export interface ManagedRigConfig {
   pttDevice?: string;
 }
 
+/** "radio-not-answering" also covers a rotator that is not answering. */
 export type ManagedRigctldState =
   "stopped" | "starting" | "running" | "radio-not-answering" | "failed";
 
-export interface ManagedRigctldStatus {
+export interface ManagedDaemonStatus<C> {
   state: ManagedRigctldState;
-  config?: ManagedRigConfig;
-  /** TCP port rigctld listens on (127.0.0.1) while starting or running */
+  config?: C;
+  /** TCP port the daemon listens on (127.0.0.1) while starting or running */
   port?: number;
   pid?: number;
   /** Why the radio is not answering, or why the start failed */
@@ -56,11 +60,13 @@ export interface ManagedRigctldStatus {
   restarts: number;
 }
 
+export type ManagedRigctldStatus = ManagedDaemonStatus<ManagedRigConfig>;
+
 const DEVICE_MAX = 256;
 const MODEL_MAX = 999_999;
 const BAUD_MAX = 4_000_000;
 
-function cleanText(value: unknown): string | undefined {
+export function cleanText(value: unknown): string | undefined {
   if (typeof value !== "string") return undefined;
   const trimmed = value.trim();
   if (!trimmed || trimmed.length > DEVICE_MAX) return undefined;
@@ -162,6 +168,19 @@ export function probeRigctld(
   port: number,
   timeoutMs = 2_000,
 ): Promise<boolean> {
+  return probeHamlibDaemon(port, "f", /^\d+$/, timeoutMs);
+}
+
+/**
+ * Send one command to a Hamlib daemon on 127.0.0.1; true when the first line
+ * of the answer matches `answer`.
+ */
+export function probeHamlibDaemon(
+  port: number,
+  command: string,
+  answer: RegExp,
+  timeoutMs = 2_000,
+): Promise<boolean> {
   return new Promise((resolve) => {
     const sock = new Socket();
     let buffer = "";
@@ -175,11 +194,11 @@ export function probeRigctld(
     };
     const timer = setTimeout(() => done(false), timeoutMs);
     sock.setEncoding("utf-8");
-    sock.on("connect", () => sock.write("f\n"));
+    sock.on("connect", () => sock.write(`${command}\n`));
     sock.on("data", (chunk: string) => {
       buffer += chunk;
       const nl = buffer.indexOf("\n");
-      if (nl >= 0) done(/^\d+$/.test(buffer.slice(0, nl).trim()));
+      if (nl >= 0) done(answer.test(buffer.slice(0, nl).trim()));
     });
     sock.on("error", () => done(false));
     sock.on("close", () => done(false));
@@ -200,6 +219,31 @@ export function pickFreePort(): Promise<number> {
     });
   });
 }
+
+/** What differs between the daemons the bridge manages. */
+export interface ManagedDaemonSpec<C> {
+  /** "rigctld", "rotctld": in status reasons */
+  tool: string;
+  /** "radio", "rotator": in status reasons */
+  device: string;
+  buildArgs: (config: C, port: number) => string[];
+  probe: (port: number, timeoutMs: number) => Promise<boolean>;
+  /**
+   * True when an exit means the daemon refused its arguments (unknown model,
+   * bad option), which retrying cannot fix. Default: exit status 2.
+   */
+  rejectsConfig?: (
+    code: number | null,
+    stderrLines: readonly string[],
+  ) => boolean;
+}
+
+export const RIGCTLD_SPEC: ManagedDaemonSpec<ManagedRigConfig> = {
+  tool: "rigctld",
+  device: "radio",
+  buildArgs: buildRigctldArgs,
+  probe: probeRigctld,
+};
 
 export interface ManagedRigctldDeps {
   spawn: (file: string, args: string[]) => ChildProcess;
@@ -233,14 +277,15 @@ const DEFAULTS: Required<ManagedRigctldOptions> = {
 
 const STDERR_LINES_KEPT = 40;
 
-type StatusHandler = (status: ManagedRigctldStatus) => void;
+type StatusHandler<C> = (status: ManagedDaemonStatus<C>) => void;
 type ReadyHandler = (port: number) => void;
 
-export class ManagedRigctld {
+export class ManagedHamlibDaemon<C extends object> {
+  private readonly spec: ManagedDaemonSpec<C>;
   private readonly binary: string;
   private readonly deps: ManagedRigctldDeps;
   private readonly opts: Required<ManagedRigctldOptions>;
-  private status: ManagedRigctldStatus = { state: "stopped", restarts: 0 };
+  private status: ManagedDaemonStatus<C> = { state: "stopped", restarts: 0 };
   private child: ChildProcess | null = null;
   private stderrLines: string[] = [];
   private generation = 0;
@@ -248,14 +293,16 @@ export class ManagedRigctld {
   private timer: ReturnType<typeof setTimeout> | null = null;
   private stableTimer: ReturnType<typeof setTimeout> | null = null;
   private healthFailures = 0;
-  private readonly statusHandlers = new Set<StatusHandler>();
+  private readonly statusHandlers = new Set<StatusHandler<C>>();
   private readonly readyHandlers = new Set<ReadyHandler>();
 
   constructor(
+    spec: ManagedDaemonSpec<C>,
     binary: string,
     deps: Partial<ManagedRigctldDeps> = {},
     options: ManagedRigctldOptions = {},
   ) {
+    this.spec = spec;
     this.binary = binary;
     this.opts = { ...DEFAULTS, ...options };
     this.deps = {
@@ -264,32 +311,32 @@ export class ManagedRigctld {
           stdio: ["ignore", "ignore", "pipe"],
           windowsHide: true,
         }),
-      probe: (port) => probeRigctld(port, this.opts.probeTimeoutMs),
+      probe: (port) => spec.probe(port, this.opts.probeTimeoutMs),
       pickPort: pickFreePort,
       ...deps,
     };
   }
 
-  getStatus(): ManagedRigctldStatus {
+  getStatus(): ManagedDaemonStatus<C> {
     return {
       ...this.status,
       ...(this.status.config ? { config: { ...this.status.config } } : {}),
     };
   }
 
-  onStatus(handler: StatusHandler): () => void {
+  onStatus(handler: StatusHandler<C>): () => void {
     this.statusHandlers.add(handler);
     return () => this.statusHandlers.delete(handler);
   }
 
-  /** Called each time rigctld becomes ready, with the port to connect to. */
+  /** Called each time the daemon becomes ready, with the port to connect to. */
   onReady(handler: ReadyHandler): () => void {
     this.readyHandlers.add(handler);
     return () => this.readyHandlers.delete(handler);
   }
 
   /** Start (or restart with a new config). Resolves once the first launch is under way. */
-  async start(config: ManagedRigConfig): Promise<void> {
+  async start(config: C): Promise<void> {
     await this.stop();
     this.generation += 1;
     this.attempt = 0;
@@ -297,7 +344,7 @@ export class ManagedRigctld {
     await this.launch(this.generation);
   }
 
-  /** Stop rigctld and any pending retry. Resolves when the process has exited. */
+  /** Stop the daemon and any pending retry. Resolves when the process has exited. */
   async stop(): Promise<void> {
     this.generation += 1;
     this.clearTimers();
@@ -326,12 +373,12 @@ export class ManagedRigctld {
     this.healthFailures = 0;
     let child: ChildProcess;
     try {
-      child = this.deps.spawn(this.binary, buildRigctldArgs(config, port));
+      child = this.deps.spawn(this.binary, this.spec.buildArgs(config, port));
     } catch (err) {
       this.setStatus({
         ...this.status,
         state: "failed",
-        reason: `could not start rigctld: ${errText(err)}`,
+        reason: `could not start ${this.spec.tool}: ${errText(err)}`,
         port: undefined,
         pid: undefined,
       });
@@ -363,25 +410,30 @@ export class ManagedRigctld {
       this.setStatus({
         ...this.status,
         state: "failed",
-        reason: `could not start rigctld: ${err.message}`,
+        reason: `could not start ${this.spec.tool}: ${err.message}`,
         port: undefined,
         pid: undefined,
       });
     });
 
-    child.on("exit", (code, signal) => {
+    // "close", not "exit": exit can fire before stderr is read to the end,
+    // and the last lines say why it stopped.
+    child.on("close", (code, signal) => {
       if (partial) this.stderrLines.push(partial);
       if (this.child !== child || generation !== this.generation) return;
       this.child = null;
       this.clearTimers();
       const line = pickFailureLine(this.stderrLines);
-      // Exit status 2 is rigctld refusing its arguments (unknown model, bad
-      // option). Retrying the same arguments cannot help.
-      if (code === 2) {
+      // Exit status 2 is the daemon refusing its arguments (unknown model,
+      // bad option). Retrying the same arguments cannot help.
+      const rejected = this.spec.rejectsConfig
+        ? this.spec.rejectsConfig(code, this.stderrLines)
+        : code === 2;
+      if (rejected) {
         this.setStatus({
           ...this.status,
           state: "failed",
-          reason: line ?? "rigctld rejected the configuration",
+          reason: line ?? `${this.spec.tool} rejected the configuration`,
           port: undefined,
           pid: undefined,
           retryInMs: undefined,
@@ -391,7 +443,9 @@ export class ManagedRigctld {
       const how = signal ? `signal ${signal}` : `code ${code}`;
       this.scheduleRetry(
         generation,
-        line ? `rigctld exited (${how}): ${line}` : `rigctld exited (${how})`,
+        line
+          ? `${this.spec.tool} exited (${how}): ${line}`
+          : `${this.spec.tool} exited (${how})`,
       );
     });
 
@@ -417,7 +471,10 @@ export class ManagedRigctld {
     this.child = null;
     await terminate(child);
     const line = pickFailureLine(this.stderrLines);
-    this.scheduleRetry(generation, line ?? "The radio did not answer rigctld");
+    this.scheduleRetry(
+      generation,
+      line ?? `The ${this.spec.device} did not answer ${this.spec.tool}`,
+    );
   }
 
   private onRunning(
@@ -456,14 +513,14 @@ export class ManagedRigctld {
         return;
       }
       // The radio stopped answering (power, cable, USB re-enumeration).
-      // A fresh rigctld reopens the port.
+      // A fresh daemon reopens the port.
       this.child = null;
       this.clearStableTimer();
       await terminate(child);
       const line = pickFailureLine(this.stderrLines);
       this.scheduleRetry(
         generation,
-        line ?? "the radio stopped answering rigctld",
+        line ?? `the ${this.spec.device} stopped answering ${this.spec.tool}`,
       );
     }, this.opts.healthIntervalMs);
   }
@@ -504,8 +561,8 @@ export class ManagedRigctld {
     this.clearStableTimer();
   }
 
-  private setStatus(next: ManagedRigctldStatus): void {
-    const clean: ManagedRigctldStatus = {
+  private setStatus(next: ManagedDaemonStatus<C>): void {
+    const clean: ManagedDaemonStatus<C> = {
       state: next.state,
       restarts: next.restarts,
     };
@@ -517,6 +574,17 @@ export class ManagedRigctld {
     this.status = clean;
     const snapshot = this.getStatus();
     for (const handler of this.statusHandlers) handler(snapshot);
+  }
+}
+
+/** The managed rigctld (#5011). */
+export class ManagedRigctld extends ManagedHamlibDaemon<ManagedRigConfig> {
+  constructor(
+    binary: string,
+    deps: Partial<ManagedRigctldDeps> = {},
+    options: ManagedRigctldOptions = {},
+  ) {
+    super(RIGCTLD_SPEC, binary, deps, options);
   }
 }
 

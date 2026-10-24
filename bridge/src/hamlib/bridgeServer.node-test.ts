@@ -5,7 +5,8 @@
  *
  * Hamlib itself is replaced by shims in a temporary HAMLIB_BIN_DIR: `rigctld`
  * runs fixtures/fake-rigctld.mjs (behaviour recorded from Hamlib 4.6.5) and
- * `rigctl -l` prints the recorded 4.6.5 model list.
+ * `rigctl -l` prints the recorded 4.6.5 model list; `rotctld` and `rotctl -l`
+ * do the same for the rotator (#5063).
  */
 import assert from "node:assert/strict";
 import { spawn, type ChildProcess } from "node:child_process";
@@ -54,8 +55,21 @@ function writeShims(binDir: string): void {
       `[ "$1" = "-l" ] && exec cat "${path.join(FIXTURES, "rigctl-l-4.6.5.txt")}"\nexit 1`,
     ),
   );
-  chmodSync(path.join(binDir, "rigctld"), 0o755);
-  chmodSync(path.join(binDir, "rigctl"), 0o755);
+  writeFileSync(
+    path.join(binDir, "rotctld"),
+    sh(
+      `exec "${process.execPath}" "${path.join(FIXTURES, "fake-rotctld.mjs")}" "$@"`,
+    ),
+  );
+  writeFileSync(
+    path.join(binDir, "rotctl"),
+    sh(
+      `[ "$1" = "-l" ] && exec cat "${path.join(FIXTURES, "rotctl-l-4.6.5.txt")}"\nexit 1`,
+    ),
+  );
+  for (const tool of ["rigctld", "rigctl", "rotctld", "rotctl"]) {
+    chmodSync(path.join(binDir, tool), 0o755);
+  }
 }
 
 interface Envelope {
@@ -342,5 +356,135 @@ test("hamlib.* messages run a managed rigctld the rig controller connects to", a
     false,
     "the choice is forgotten",
   );
+  client.close();
+});
+
+test("hamlib.rotator.* run a managed rotctld the rotor client follows (#5063)", async (t) => {
+  const root = mkdtempSync(path.join(os.tmpdir(), "bridge-rotctld-"));
+  const binDir = path.join(root, "bin");
+  const dataDir = path.join(root, "data");
+  mkdirSync(binDir);
+  writeShims(binDir);
+
+  // The operator's own endpoint, where nothing listens: the managed rotctld
+  // replaces it while it runs and hands it back when stopped.
+  const ownPort = await freePort();
+  const env = {
+    HAMLIB_BIN_DIR: binDir,
+    BRIDGE_DATA_DIR: dataDir,
+    BRIDGE_PORT: String(await freePort()),
+    BRIDGE_STATIC_PORT: String(await freePort()),
+    ROTCTLD_PORT: String(ownPort),
+  };
+  let bridge = await startBridge(env);
+  t.after(async () => {
+    await stopBridge(bridge);
+    rmSync(root, { recursive: true, force: true });
+  });
+
+  let client = await Client.open(Number(env.BRIDGE_PORT));
+  const welcome = await client.waitFor((m) => m.type === "bridge.welcome");
+  assert.ok(
+    (welcome.payload.capabilities as string[]).includes("hamlib-rotator"),
+  );
+
+  const status = await client.request("hamlib.rotator.status");
+  assert.equal(status.type, "hamlib.rotator.status.ack");
+  assert.equal(status.payload.installed, true);
+  assert.deepEqual(status.payload.managed, { state: "stopped", restarts: 0 });
+
+  const models = await client.request("hamlib.rotator.models");
+  const list = models.payload.models as Array<{ id: number; model: string }>;
+  assert.equal(list.length, 57);
+  assert.equal(list.find((m) => m.id === 603)?.model, "GS-232B");
+
+  const bad = await client.request("hamlib.rotator.start", { model: "x" });
+  assert.equal(bad.type, "error");
+  assert.equal(bad.payload.code, "HAMLIB_INVALID_CONFIG");
+
+  const started = await client.request("hamlib.rotator.start", { model: 1 });
+  assert.equal(started.type, "hamlib.rotator.start.ack");
+  const running = await client.waitFor(
+    (m) => m.type === "hamlib.rotator.state" && m.payload.state === "running",
+  );
+  const managedPort = running.payload.port as number;
+  const firstPid = running.payload.pid as number;
+
+  // The rotor client moves to it, identified as the dummy rotator.
+  const isManagedRotor = (m: Envelope) =>
+    m.payload.connected === true &&
+    m.payload.endpoint === `127.0.0.1:${managedPort}` &&
+    m.payload.model === "Hamlib Dummy";
+  await client.poll("rotor.status", isManagedRotor);
+  assert.ok(
+    existsSync(path.join(dataDir, "managed-rotator.json")),
+    "the choice is stored",
+  );
+
+  // A restarted bridge brings the rotator back with no client asking.
+  client.close();
+  await stopBridge(bridge);
+  assert.equal(
+    await aliveAfter(firstPid),
+    false,
+    "bridge shutdown stops its rotctld",
+  );
+  bridge = await startBridge(env);
+  client = await Client.open(Number(env.BRIDGE_PORT));
+  const restored = await client.poll(
+    "hamlib.rotator.status",
+    (m) => (m.payload.managed as { state: string }).state === "running",
+  );
+  const restoredPort = (restored.payload.managed as { port: number }).port;
+  await client.poll(
+    "rotor.status",
+    (m) =>
+      m.payload.connected === true &&
+      m.payload.endpoint === `127.0.0.1:${restoredPort}`,
+  );
+
+  // Stopping it hands the rotor back to the operator's endpoint.
+  const stopped = await client.request("hamlib.rotator.stop");
+  assert.equal(stopped.type, "hamlib.rotator.stop.ack");
+  assert.equal((stopped.payload.managed as { state: string }).state, "stopped");
+  await client.poll(
+    "rotor.status",
+    (m) =>
+      m.payload.connected === false &&
+      m.payload.endpoint === `127.0.0.1:${ownPort}`,
+  );
+  assert.equal(
+    existsSync(path.join(dataDir, "managed-rotator.json")),
+    false,
+    "the choice is forgotten",
+  );
+  client.close();
+});
+
+test("BRIDGE_ROTOR=0 refuses to start a managed rotctld", async (t) => {
+  const root = mkdtempSync(path.join(os.tmpdir(), "bridge-rotctld-off-"));
+  const binDir = path.join(root, "bin");
+  mkdirSync(binDir);
+  writeShims(binDir);
+  const env = {
+    HAMLIB_BIN_DIR: binDir,
+    BRIDGE_DATA_DIR: path.join(root, "data"),
+    BRIDGE_PORT: String(await freePort()),
+    BRIDGE_STATIC_PORT: String(await freePort()),
+    BRIDGE_ROTOR: "0",
+  };
+  const bridge = await startBridge(env);
+  t.after(async () => {
+    await stopBridge(bridge);
+    rmSync(root, { recursive: true, force: true });
+  });
+  const client = await Client.open(Number(env.BRIDGE_PORT));
+  const welcome = await client.waitFor((m) => m.type === "bridge.welcome");
+  assert.ok(
+    !(welcome.payload.capabilities as string[]).includes("hamlib-rotator"),
+  );
+  const refused = await client.request("hamlib.rotator.start", { model: 1 });
+  assert.equal(refused.type, "error");
+  assert.equal(refused.payload.code, "ROTOR_UNAVAILABLE");
   client.close();
 });

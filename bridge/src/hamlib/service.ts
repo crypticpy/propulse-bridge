@@ -26,9 +26,9 @@ import {
 } from "./managedRigctld.js";
 import { parseRigctlModelList, type HamlibModel } from "./models.js";
 import {
-  clearRigctldPid,
+  clearDaemonPid,
   reapOrphanedRigctld,
-  recordRigctldPid,
+  recordDaemonPid,
 } from "./orphan.js";
 import {
   clearManagedRigConfig,
@@ -270,8 +270,8 @@ export class HamlibService {
         this.hooks.broadcastState(status);
         const record =
           status.pid !== undefined
-            ? recordRigctldPid(status.pid)
-            : clearRigctldPid();
+            ? recordDaemonPid(status.pid)
+            : clearDaemonPid();
         record.catch((err: unknown) =>
           this.hooks.log("warn", "Could not record the rigctld pid", {
             error: err instanceof Error ? err.message : String(err),

@@ -1,5 +1,6 @@
 /**
- * Locate the Hamlib command-line tools (`rigctld`, `rigctl`) on this machine.
+ * Locate the Hamlib command-line tools (`rigctld`, `rigctl`, `rotctld`,
+ * `rotctl`) on this machine.
  *
  * Order: an explicit path (HAMLIB_BIN_DIR or the caller's override), then
  * PATH, then the places the platform installers put them. Nothing here
@@ -11,7 +12,7 @@ import { execFile } from "node:child_process";
 import { accessSync, constants, readdirSync } from "node:fs";
 import path from "node:path";
 
-export type HamlibTool = "rigctld" | "rigctl" | "rotctld";
+export type HamlibTool = "rigctld" | "rigctl" | "rotctld" | "rotctl";
 
 export interface HamlibInstall {
   /** Absolute path to each tool that was found */
@@ -91,7 +92,7 @@ export function locateHamlibTools(
   ].filter((dir): dir is string => Boolean(dir && dir.trim()));
 
   const found: Partial<Record<HamlibTool, string>> = {};
-  for (const tool of ["rigctld", "rigctl", "rotctld"] as const) {
+  for (const tool of ["rigctld", "rigctl", "rotctld", "rotctl"] as const) {
     for (const dir of searchDirs) {
       const candidate = join(dir, exeName(tool, deps.platform));
       if (deps.isExecutable(candidate)) {

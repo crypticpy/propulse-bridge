@@ -33,7 +33,7 @@ import {
   scanForCatRadios,
   type CatLinkOpener,
 } from "../catProbe.js";
-import { reapOrphanedRigctld, recordRigctldPid } from "./orphan.js";
+import { reapOrphanedRigctld, recordDaemonPid } from "./orphan.js";
 import {
   clearManagedRigConfig,
   loadManagedRigConfig,
@@ -558,7 +558,7 @@ test("ends only a rigctld left behind, never a recycled pid", async () => {
       "no pidfile",
     );
 
-    await recordRigctldPid(4242, file);
+    await recordDaemonPid(4242, file);
     assert.equal(
       await reapOrphanedRigctld(
         file,
@@ -569,12 +569,12 @@ test("ends only a rigctld left behind, never a recycled pid", async () => {
     assert.deepEqual(killed, [4242]);
     assert.equal(existsSync(file), false, "the pidfile is consumed");
 
-    await recordRigctldPid(4243, file);
+    await recordDaemonPid(4243, file);
     assert.equal(
       await reapOrphanedRigctld(file, deps("/usr/lib/firefox/firefox")),
       null,
     );
-    await recordRigctldPid(4244, file);
+    await recordDaemonPid(4244, file);
     assert.equal(
       await reapOrphanedRigctld(file, deps(null)),
       null,

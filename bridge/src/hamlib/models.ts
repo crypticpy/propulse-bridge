@@ -1,10 +1,11 @@
 /**
- * Hamlib radio model list, parsed from `rigctl -l`.
+ * Hamlib radio and rotator model lists, parsed from `rigctl -l` and
+ * `rotctl -l` (#5063), which print the same table.
  *
  * Hamlib prints one fixed-width row per backend under a header naming the
- * columns (`Rig #  Mfg  Model  Version  Status  Macro`). Column starts are
- * read from the header rather than hard-coded, so older Hamlib builds
- * without the Macro column parse the same way.
+ * columns (`Rig #  Mfg  Model  Version  Status  Macro`; `Rot #` for
+ * rotators). Column starts are read from the header rather than hard-coded,
+ * so older Hamlib builds without the Macro column parse the same way.
  */
 
 export interface HamlibModel {
@@ -34,10 +35,10 @@ function columnStarts(header: string): Map<string, number> | null {
   return starts;
 }
 
-/** Parse `rigctl -l` output. Rows that do not fit the header are skipped. */
+/** Parse `rigctl -l` or `rotctl -l` output. Rows that do not fit the header are skipped. */
 export function parseRigctlModelList(output: string): HamlibModel[] {
   const lines = output.split(/\r?\n/);
-  const headerIndex = lines.findIndex((line) => /^\s*Rig #/.test(line));
+  const headerIndex = lines.findIndex((line) => /^\s*(Rig|Rot) #/.test(line));
   if (headerIndex < 0) return [];
   const starts = columnStarts(lines[headerIndex]);
   if (!starts) return [];
