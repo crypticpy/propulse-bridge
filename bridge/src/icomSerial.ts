@@ -14,6 +14,7 @@
  */
 
 import { SerialPort } from "serialport";
+import "./serialportPoller.js";
 import { CivFrameParser, type CivFrame } from "./civ/codec.js";
 import { AudioCapture } from "./audioCapture.js";
 import { resolveAudioDevice } from "./audioResolver.js";

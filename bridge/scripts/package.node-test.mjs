@@ -42,7 +42,8 @@ const exeName =
   process.platform === "win32" ? "propulse-bridge.exe" : "propulse-bridge";
 
 const tempRoots = [];
-const children = new Set();
+/** Running executables, each with a promise that settles when it has exited. */
+const children = new Map();
 
 function freePort() {
   return new Promise((resolve, reject) => {
@@ -90,13 +91,13 @@ async function startBridge(install) {
     },
     stdio: ["ignore", "pipe", "pipe"],
   });
-  children.add(child);
   let output = "";
   child.stdout.on("data", (d) => (output += d));
   child.stderr.on("data", (d) => (output += d));
   const exited = new Promise((resolve) =>
     child.once("exit", (code, signal) => resolve({ code, signal })),
   );
+  children.set(child, exited);
   child.once("exit", () => children.delete(child));
 
   const deadline = Date.now() + 15_000;
@@ -178,10 +179,14 @@ before(async () => {
   bridge = await startBridge(install);
 });
 
-after(() => {
-  for (const child of children) child.kill("SIGTERM");
+after(async () => {
+  // Windows will not delete a folder while the executable in it still runs,
+  // so wait for every child to be gone before removing the installs.
+  const running = [...children];
+  for (const [child] of running) child.kill("SIGTERM");
+  await Promise.all(running.map(([, exited]) => exited));
   for (const root of tempRoots)
-    fs.rmSync(root, { recursive: true, force: true });
+    fs.rmSync(root, { recursive: true, force: true, maxRetries: 5 });
 });
 
 test("bridge.welcome reports the version in bridge/package.json", async () => {

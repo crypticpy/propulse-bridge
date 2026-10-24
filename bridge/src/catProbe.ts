@@ -13,6 +13,7 @@
  */
 
 import { SerialPort } from "serialport";
+import "./serialportPoller.js";
 import { portKey } from "./toolPath.js";
 
 export type CatFamily = "kenwood" | "elecraft" | "yaesu";

@@ -7,6 +7,7 @@
  */
 
 import { SerialPort } from "serialport";
+import "./serialportPoller.js";
 import { CivFrameParser } from "./civ/codec.js";
 import { broadcastReadFrequency } from "./civ/commands.js";
 import { ICOM_MODELS, CIV_CONTROLLER_ADDR, CivCmd } from "./civ/types.js";

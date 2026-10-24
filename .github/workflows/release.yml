@@ -49,6 +49,11 @@ jobs:
       - name: Build and test the package
         run: npm --prefix bridge run test:package
 
+      # Its stand-in radio needs a pty, which Windows lacks.
+      - name: Test the package with a radio on serial
+        if: runner.os != 'Windows'
+        run: npm --prefix bridge run test:package-serial
+
       - name: Archive
         shell: bash
         working-directory: bridge/package-out
