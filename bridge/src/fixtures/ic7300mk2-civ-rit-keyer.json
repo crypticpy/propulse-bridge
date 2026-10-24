@@ -1,0 +1,130 @@
+{
+  "note": "Recorded 2026-10-22 from an IC-7300MK2 (CI-V address 0xB6, USB port 1 at 115200 baud, CI-V USB echo off) passed through to agent-vm. Controller address 0xE0. Each exchange is one frame sent and every byte received in the next 400 ms. RIT offset and on/off and the keyer speed were changed and then written back to the values read at the start; nothing transmitted.",
+  "exchanges": [
+    {
+      "what": "read RIT offset",
+      "sent": "fe fe b6 e0 21 00 fd",
+      "received": "fe fe e0 b6 21 00 36 00 01 fd"
+    },
+    {
+      "what": "read RIT on/off",
+      "sent": "fe fe b6 e0 21 01 fd",
+      "received": "fe fe e0 b6 21 01 00 fd"
+    },
+    {
+      "what": "read delta-TX on/off",
+      "sent": "fe fe b6 e0 21 02 fd",
+      "received": "fe fe e0 b6 21 02 00 fd"
+    },
+    {
+      "what": "read RIT offset with sub 03",
+      "sent": "fe fe b6 e0 21 03 fd",
+      "received": "fe fe e0 b6 fa fd"
+    },
+    {
+      "what": "read keyer speed",
+      "sent": "fe fe b6 e0 14 0c fd",
+      "received": "fe fe e0 b6 14 0c 00 85 fd"
+    },
+    {
+      "what": "set RIT offset +120 Hz",
+      "sent": "fe fe b6 e0 21 00 20 01 00 fd",
+      "received": "fe fe e0 b6 fb fd"
+    },
+    {
+      "what": "read RIT offset",
+      "sent": "fe fe b6 e0 21 00 fd",
+      "received": "fe fe e0 b6 21 00 20 01 00 fd"
+    },
+    {
+      "what": "set RIT offset -1250 Hz",
+      "sent": "fe fe b6 e0 21 00 50 12 01 fd",
+      "received": "fe fe e0 b6 fb fd"
+    },
+    {
+      "what": "read RIT offset",
+      "sent": "fe fe b6 e0 21 00 fd",
+      "received": "fe fe e0 b6 21 00 50 12 01 fd"
+    },
+    {
+      "what": "RIT on",
+      "sent": "fe fe b6 e0 21 01 01 fd",
+      "received": "fe fe e0 b6 fb fd"
+    },
+    {
+      "what": "read RIT on/off",
+      "sent": "fe fe b6 e0 21 01 fd",
+      "received": "fe fe e0 b6 21 01 01 fd"
+    },
+    {
+      "what": "RIT off",
+      "sent": "fe fe b6 e0 21 01 00 fd",
+      "received": "fe fe e0 b6 fb fd"
+    },
+    {
+      "what": "read RIT on/off",
+      "sent": "fe fe b6 e0 21 01 fd",
+      "received": "fe fe e0 b6 21 01 00 fd"
+    },
+    {
+      "what": "set offset with sub 03",
+      "sent": "fe fe b6 e0 21 03 20 01 00 fd",
+      "received": "fe fe e0 b6 fa fd"
+    },
+    {
+      "what": "set keyer level 0000 (6 WPM)",
+      "sent": "fe fe b6 e0 14 0c 00 00 fd",
+      "received": "fe fe e0 b6 fb fd"
+    },
+    {
+      "what": "read keyer speed",
+      "sent": "fe fe b6 e0 14 0c fd",
+      "received": "fe fe e0 b6 14 0c 00 00 fd"
+    },
+    {
+      "what": "set keyer level 0255 (48 WPM)",
+      "sent": "fe fe b6 e0 14 0c 02 55 fd",
+      "received": "fe fe e0 b6 fb fd"
+    },
+    {
+      "what": "read keyer speed",
+      "sent": "fe fe b6 e0 14 0c fd",
+      "received": "fe fe e0 b6 14 0c 02 55 fd"
+    },
+    {
+      "what": "restore RIT offset",
+      "sent": "fe fe b6 e0 21 00 36 00 01 fd",
+      "received": "fe fe e0 b6 fb fd"
+    },
+    {
+      "what": "restore RIT on/off",
+      "sent": "fe fe b6 e0 21 01 00 fd",
+      "received": "fe fe e0 b6 fb fd"
+    },
+    {
+      "what": "restore delta-TX on/off",
+      "sent": "fe fe b6 e0 21 02 00 fd",
+      "received": "fe fe e0 b6 fb fd"
+    },
+    {
+      "what": "restore keyer speed",
+      "sent": "fe fe b6 e0 14 0c 00 85 fd",
+      "received": "fe fe e0 b6 fb fd"
+    },
+    {
+      "what": "read RIT offset",
+      "sent": "fe fe b6 e0 21 00 fd",
+      "received": "fe fe e0 b6 21 00 36 00 01 fd"
+    },
+    {
+      "what": "read RIT on/off",
+      "sent": "fe fe b6 e0 21 01 fd",
+      "received": "fe fe e0 b6 21 01 00 fd"
+    },
+    {
+      "what": "read keyer speed",
+      "sent": "fe fe b6 e0 14 0c fd",
+      "received": "fe fe e0 b6 14 0c 00 85 fd"
+    }
+  ]
+}

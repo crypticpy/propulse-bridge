@@ -1,0 +1,50 @@
+{
+  "note": "Recorded 2026-10-22 from an IC-7300MK2 (CI-V address 0xB6, USB port 1 at 115200 baud, CI-V USB echo off) passed through to agent-vm. Controller address 0xE0. The reads the bridge's poll makes every cycle; each exchange is one frame sent and every byte received in the next 300 ms. Read-only.",
+  "exchanges": [
+    {
+      "what": "read ID",
+      "sent": "fe fe b6 e0 19 00 fd",
+      "received": "fe fe e0 b6 19 00 b6 fd"
+    },
+    {
+      "what": "read frequency",
+      "sent": "fe fe b6 e0 03 fd",
+      "received": "fe fe e0 b6 03 00 80 18 07 00 fd"
+    },
+    {
+      "what": "read mode",
+      "sent": "fe fe b6 e0 04 fd",
+      "received": "fe fe e0 b6 04 00 01 fd"
+    },
+    {
+      "what": "read TX state",
+      "sent": "fe fe b6 e0 1c 00 fd",
+      "received": "fe fe e0 b6 1c 00 00 fd"
+    },
+    {
+      "what": "read S-meter",
+      "sent": "fe fe b6 e0 15 02 fd",
+      "received": "fe fe e0 b6 15 02 00 00 fd"
+    },
+    {
+      "what": "read split",
+      "sent": "fe fe b6 e0 0f fd",
+      "received": "fe fe e0 b6 0f 00 fd"
+    },
+    {
+      "what": "read RF power meter",
+      "sent": "fe fe b6 e0 15 11 fd",
+      "received": "fe fe e0 b6 15 11 00 00 fd"
+    },
+    {
+      "what": "read SWR meter",
+      "sent": "fe fe b6 e0 15 12 fd",
+      "received": "fe fe e0 b6 15 12 00 00 fd"
+    },
+    {
+      "what": "read ALC meter",
+      "sent": "fe fe b6 e0 15 13 fd",
+      "received": "fe fe e0 b6 15 13 00 00 fd"
+    }
+  ]
+}

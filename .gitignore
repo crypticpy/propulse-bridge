@@ -1,0 +1,5 @@
+node_modules/
+dist/
+bridge/dist/
+bridge/package-out/
+*.tsbuildinfo

@@ -1,0 +1,55 @@
+{
+  "recorded": "agent-vm, 2026-10-18",
+  "source": "Hamlib 4.6.5 simulators (simulators/*.c, built from the 4.6.5 tag) on a pty (no baud rate applies), asked each command once; \"\" means no answer within 600 ms",
+  "note": "The simulators answer with fixed IDs that are not the real radios' (simts590 and simelecraft both say ID024; simft991 says ID460, which is the FTDX-3000). Use them for reply format and for which commands get an answer, not for the ID table.",
+  "replies": {
+    "simkenwood": {
+      "ID;": "ID024;",
+      "K2;": "",
+      "K3;": "",
+      "OM;": "",
+      "FA;": "FA00014074000;",
+      "IF;": "IF000140740000001000+0000000000030000000;"
+    },
+    "simts590": {
+      "ID;": "ID024;",
+      "K2;": "",
+      "K3;": "",
+      "OM;": "",
+      "FA;": "FA00014074000;",
+      "IF;": "IF000140740001000+0000000000030000000;"
+    },
+    "simelecraft": {
+      "ID;": "ID024;",
+      "K2;": "K20;",
+      "K3;": "K30;",
+      "OM;": "OM AP-S----4---;",
+      "FA;": "FA00014074000;",
+      "IF;": "IF00007230000     -000000 0001000001 ;"
+    },
+    "simelecraftk4": {
+      "ID;": "ID024;",
+      "K2;": "K20;",
+      "K3;": "K30;",
+      "OM;": "OM AP-S----4---;",
+      "FA;": "FA00014074000;",
+      "IF;": "IF00007230000     -000000 0001000001 ;"
+    },
+    "simft991": {
+      "ID;": "ID460;",
+      "K2;": "",
+      "K3;": "",
+      "OM;": "",
+      "FA;": "FA014074000;",
+      "IF;": "IF059014200000+000000700000;"
+    },
+    "simftdx101": {
+      "ID;": "ID460;",
+      "K2;": "",
+      "K3;": "",
+      "OM;": "",
+      "FA;": "FA14074000;",
+      "IF;": "IF059014200000+000000700000;"
+    }
+  }
+}

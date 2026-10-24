@@ -1,0 +1,58 @@
+{
+  "note": "Recorded 2026-10-22 from an IC-7300MK2 (CI-V address 0xB6, USB port 1 at 115200 baud, CI-V USB echo off) passed through to agent-vm. Controller address 0xE0. Each exchange is one frame sent and every byte received in the next 400 ms, except scope wave-data frames (27 00), which stream while data output is on and are counted in waveFramesDropped instead of kept. The radio started and ended with the scope display on and data output off; nothing transmitted (#5281).",
+  "exchanges": [
+    {
+      "what": "read scope display",
+      "sent": "fe fe b6 e0 27 10 fd",
+      "received": "fe fe e0 b6 27 10 01 fd"
+    },
+    {
+      "what": "read scope data output",
+      "sent": "fe fe b6 e0 27 11 fd",
+      "received": "fe fe e0 b6 27 11 00 fd"
+    },
+    {
+      "what": "scope display off",
+      "sent": "fe fe b6 e0 27 10 00 fd",
+      "received": "fe fe e0 b6 fb fd"
+    },
+    {
+      "what": "read scope display",
+      "sent": "fe fe b6 e0 27 10 fd",
+      "received": "fe fe e0 b6 27 10 00 fd"
+    },
+    {
+      "what": "scope display on",
+      "sent": "fe fe b6 e0 27 10 01 fd",
+      "received": "fe fe e0 b6 fb fd"
+    },
+    {
+      "what": "scope data output on",
+      "sent": "fe fe b6 e0 27 11 01 fd",
+      "received": "fe fe e0 b6 fb fd",
+      "waveFramesDropped": 18
+    },
+    {
+      "what": "read scope data output",
+      "sent": "fe fe b6 e0 27 11 fd",
+      "received": "fe fe e0 b6 27 11 01 fd",
+      "waveFramesDropped": 17
+    },
+    {
+      "what": "scope data output off",
+      "sent": "fe fe b6 e0 27 11 00 fd",
+      "received": "fe fe e0 b6 fb fd",
+      "waveFramesDropped": 1
+    },
+    {
+      "what": "read scope data output",
+      "sent": "fe fe b6 e0 27 11 fd",
+      "received": "fe fe e0 b6 27 11 00 fd"
+    },
+    {
+      "what": "read scope display",
+      "sent": "fe fe b6 e0 27 10 fd",
+      "received": "fe fe e0 b6 27 10 01 fd"
+    }
+  ]
+}

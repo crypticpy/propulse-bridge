@@ -1,0 +1,140 @@
+{
+  "note": "Recorded 2026-10-21 from Flrig 2.0.0 (built from github.com/w1hkj/flrig at 915d98c) driving Hamlib 4.6.5 simic7300 over a pty, CAT PTT on. Each exchange is one POST /RPC2 in this order; response bodies are verbatim.",
+  "exchanges": [
+    {
+      "method": "main.get_version",
+      "params": "",
+      "response": "<?xml version=\"1.0\"?>\r\n<methodResponse><params><param>\r\n\t<value>2.0.0</value>\r\n</param></params></methodResponse>\r\n"
+    },
+    {
+      "method": "rig.get_xcvr",
+      "params": "",
+      "response": "<?xml version=\"1.0\"?>\r\n<methodResponse><params><param>\r\n\t<value>IC-7300</value>\r\n</param></params></methodResponse>\r\n"
+    },
+    {
+      "method": "rig.get_vfo",
+      "params": "",
+      "response": "<?xml version=\"1.0\"?>\r\n<methodResponse><params><param>\r\n\t<value>14074000</value>\r\n</param></params></methodResponse>\r\n"
+    },
+    {
+      "method": "rig.get_mode",
+      "params": "",
+      "response": "<?xml version=\"1.0\"?>\r\n<methodResponse><params><param>\r\n\t<value>USB-D</value>\r\n</param></params></methodResponse>\r\n"
+    },
+    {
+      "method": "rig.get_AB",
+      "params": "",
+      "response": "<?xml version=\"1.0\"?>\r\n<methodResponse><params><param>\r\n\t<value>A</value>\r\n</param></params></methodResponse>\r\n"
+    },
+    {
+      "method": "rig.get_smeter",
+      "params": "",
+      "response": "<?xml version=\"1.0\"?>\r\n<methodResponse><params><param>\r\n\t<value>0</value>\r\n</param></params></methodResponse>\r\n"
+    },
+    {
+      "method": "rig.get_ptt",
+      "params": "",
+      "response": "<?xml version=\"1.0\"?>\r\n<methodResponse><params><param>\r\n\t<value><i4>0</i4></value>\r\n</param></params></methodResponse>\r\n"
+    },
+    {
+      "method": "rig.get_frequency",
+      "params": "",
+      "response": "<?xml version=\"1.0\"?>\r\n<methodResponse><fault>\r\n\t<value><struct><member><name>faultCode</name><value><i4>-1</i4></value></member><member><name>faultString</name><value>rig.get_frequency: unknown method name</value></member></struct></value>\r\n</fault></methodResponse>\r\n"
+    },
+    {
+      "method": "rig.set_frequency",
+      "params": "<param><value><string>7074000</string></value></param>",
+      "response": "<?xml version=\"1.0\"?>\r\n<methodResponse><fault>\r\n\t<value><struct><member><name>faultCode</name><value><i4>-1</i4></value></member><member><name>faultString</name><value>type error</value></member></struct></value>\r\n</fault></methodResponse>\r\n"
+    },
+    {
+      "method": "rig.set_frequency",
+      "params": "<param><value><double>7074000</double></value></param>",
+      "response": "<?xml version=\"1.0\"?>\r\n<methodResponse><params><param>\r\n\t<value><i4>1</i4></value>\r\n</param></params></methodResponse>\r\n"
+    },
+    {
+      "method": "rig.get_vfo",
+      "params": "",
+      "response": "<?xml version=\"1.0\"?>\r\n<methodResponse><params><param>\r\n\t<value>7074000</value>\r\n</param></params></methodResponse>\r\n"
+    },
+    {
+      "method": "rig.set_vfo",
+      "params": "<param><value><string>A</string></value></param>",
+      "response": "<?xml version=\"1.0\"?>\r\n<methodResponse><fault>\r\n\t<value><struct><member><name>faultCode</name><value><i4>-1</i4></value></member><member><name>faultString</name><value>type error</value></member></struct></value>\r\n</fault></methodResponse>\r\n"
+    },
+    {
+      "method": "rig.set_mode",
+      "params": "<param><value><string>CW</string></value></param>",
+      "response": "<?xml version=\"1.0\"?>\r\n<methodResponse><params><param>\r\n\t<value><i4>1</i4></value>\r\n</param></params></methodResponse>\r\n"
+    },
+    {
+      "method": "rig.get_mode",
+      "params": "",
+      "response": "<?xml version=\"1.0\"?>\r\n<methodResponse><params><param>\r\n\t<value>USB-D</value>\r\n</param></params></methodResponse>\r\n"
+    },
+    {
+      "method": "rig.set_mode",
+      "params": "<param><value><string>USB</string></value></param>",
+      "response": "<?xml version=\"1.0\"?>\r\n<methodResponse><params><param>\r\n\t<value><i4>1</i4></value>\r\n</param></params></methodResponse>\r\n"
+    },
+    {
+      "method": "rig.get_mode",
+      "params": "",
+      "response": "<?xml version=\"1.0\"?>\r\n<methodResponse><params><param>\r\n\t<value>USB</value>\r\n</param></params></methodResponse>\r\n"
+    },
+    {
+      "method": "rig.set_AB",
+      "params": "<param><value><string>B</string></value></param>",
+      "response": "<?xml version=\"1.0\"?>\r\n<methodResponse><params><param>\r\n\t<value></value>\r\n</param></params></methodResponse>\r\n"
+    },
+    {
+      "method": "rig.get_AB",
+      "params": "",
+      "response": "<?xml version=\"1.0\"?>\r\n<methodResponse><params><param>\r\n\t<value>B</value>\r\n</param></params></methodResponse>\r\n"
+    },
+    {
+      "method": "rig.set_AB",
+      "params": "<param><value><string>A</string></value></param>",
+      "response": "<?xml version=\"1.0\"?>\r\n<methodResponse><params><param>\r\n\t<value></value>\r\n</param></params></methodResponse>\r\n"
+    },
+    {
+      "method": "rig.get_AB",
+      "params": "",
+      "response": "<?xml version=\"1.0\"?>\r\n<methodResponse><params><param>\r\n\t<value>A</value>\r\n</param></params></methodResponse>\r\n"
+    },
+    {
+      "method": "rig.set_ptt",
+      "params": "<param><value><string>1</string></value></param>",
+      "response": "<?xml version=\"1.0\"?>\r\n<methodResponse><fault>\r\n\t<value><struct><member><name>faultCode</name><value><i4>-1</i4></value></member><member><name>faultString</name><value>type error</value></member></struct></value>\r\n</fault></methodResponse>\r\n"
+    },
+    {
+      "method": "rig.set_ptt",
+      "params": "<param><value><int>1</int></value></param>",
+      "response": "<?xml version=\"1.0\"?>\r\n<methodResponse><params><param>\r\n\t<value></value>\r\n</param></params></methodResponse>\r\n"
+    },
+    {
+      "method": "rig.get_ptt",
+      "params": "",
+      "response": "<?xml version=\"1.0\"?>\r\n<methodResponse><params><param>\r\n\t<value><i4>1</i4></value>\r\n</param></params></methodResponse>\r\n"
+    },
+    {
+      "method": "rig.set_ptt",
+      "params": "<param><value><int>0</int></value></param>",
+      "response": "<?xml version=\"1.0\"?>\r\n<methodResponse><params><param>\r\n\t<value></value>\r\n</param></params></methodResponse>\r\n"
+    },
+    {
+      "method": "rig.get_ptt",
+      "params": "",
+      "response": "<?xml version=\"1.0\"?>\r\n<methodResponse><params><param>\r\n\t<value><i4>0</i4></value>\r\n</param></params></methodResponse>\r\n"
+    },
+    {
+      "method": "rig.set_frequency",
+      "params": "<param><value><double>14074000</double></value></param>",
+      "response": "<?xml version=\"1.0\"?>\r\n<methodResponse><params><param>\r\n\t<value><i4>1</i4></value>\r\n</param></params></methodResponse>\r\n"
+    },
+    {
+      "method": "rig.get_vfo",
+      "params": "",
+      "response": "<?xml version=\"1.0\"?>\r\n<methodResponse><params><param>\r\n\t<value>14074000</value>\r\n</param></params></methodResponse>\r\n"
+    }
+  ]
+}

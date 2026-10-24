@@ -1,0 +1,90 @@
+{
+  "note": "Recorded 2026-10-21 from an IC-7300MK2 (CI-V address 0xB6, USB port 1 at 115200 baud, CI-V USB echo off) passed through to agent-vm. Controller address 0xE0. Each exchange is one frame sent and every byte received in the next 400 ms. The tuner was switched on and off only; a tune (1C 01 02) transmits and was not sent.",
+  "exchanges": [
+    {
+      "what": "read ID",
+      "sent": "fe fe b6 e0 19 00 fd",
+      "received": "fe fe e0 b6 19 00 b6 fd"
+    },
+    {
+      "what": "read frequency",
+      "sent": "fe fe b6 e0 03 fd",
+      "received": "fe fe e0 b6 03 00 80 18 07 00 fd"
+    },
+    {
+      "what": "read mode",
+      "sent": "fe fe b6 e0 04 fd",
+      "received": "fe fe e0 b6 04 00 02 fd"
+    },
+    {
+      "what": "read TX state",
+      "sent": "fe fe b6 e0 1c 00 fd",
+      "received": "fe fe e0 b6 1c 00 00 fd"
+    },
+    {
+      "what": "read tuner",
+      "sent": "fe fe b6 e0 1c 01 fd",
+      "received": "fe fe e0 b6 1c 01 00 fd"
+    },
+    {
+      "what": "tuner on",
+      "sent": "fe fe b6 e0 1c 01 01 fd",
+      "received": "fe fe e0 b6 fb fd"
+    },
+    {
+      "what": "read tuner",
+      "sent": "fe fe b6 e0 1c 01 fd",
+      "received": "fe fe e0 b6 1c 01 01 fd"
+    },
+    {
+      "what": "tuner off",
+      "sent": "fe fe b6 e0 1c 01 00 fd",
+      "received": "fe fe e0 b6 fb fd"
+    },
+    {
+      "what": "read tuner",
+      "sent": "fe fe b6 e0 1c 01 fd",
+      "received": "fe fe e0 b6 1c 01 00 fd"
+    },
+    {
+      "what": "set frequency 14.074000 MHz",
+      "sent": "fe fe b6 e0 05 00 40 07 14 00 fd",
+      "received": "fe fe e0 b6 fb fd"
+    },
+    {
+      "what": "read frequency",
+      "sent": "fe fe b6 e0 03 fd",
+      "received": "fe fe e0 b6 03 00 40 07 14 00 fd"
+    },
+    {
+      "what": "set mode USB, filter 1",
+      "sent": "fe fe b6 e0 06 01 01 fd",
+      "received": "fe fe e0 b6 fb fd"
+    },
+    {
+      "what": "read mode",
+      "sent": "fe fe b6 e0 04 fd",
+      "received": "fe fe e0 b6 04 01 01 fd"
+    },
+    {
+      "what": "set frequency 7.188000 MHz",
+      "sent": "fe fe b6 e0 05 00 80 18 07 00 fd",
+      "received": "fe fe e0 b6 fb fd"
+    },
+    {
+      "what": "set mode LSB, filter 1",
+      "sent": "fe fe b6 e0 06 00 01 fd",
+      "received": "fe fe e0 b6 fb fd"
+    },
+    {
+      "what": "read frequency",
+      "sent": "fe fe b6 e0 03 fd",
+      "received": "fe fe e0 b6 03 00 80 18 07 00 fd"
+    },
+    {
+      "what": "read mode",
+      "sent": "fe fe b6 e0 04 fd",
+      "received": "fe fe e0 b6 04 00 01 fd"
+    }
+  ]
+}

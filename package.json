@@ -1,0 +1,18 @@
+{
+  "name": "propulse-bridge-source",
+  "version": "0.1.0",
+  "private": true,
+  "license": "AGPL-3.0-only",
+  "description": "Source of ProPulse Bridge. The bridge is in bridge/; the rest is the /api code it bundles.",
+  "type": "module",
+  "scripts": {
+    "bridge:build": "npm --prefix bridge run build",
+    "bridge:test": "npm --prefix bridge test",
+    "bridge:package": "npm --prefix bridge run package"
+  },
+  "dependencies": {
+    "esbuild": "0.25.12",
+    "satellite.js": "6.0.2",
+    "saxes": "6.0.0"
+  }
+}
