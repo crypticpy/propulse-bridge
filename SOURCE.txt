@@ -1,9 +1,9 @@
 ProPulse Bridge 0.1.0
-Generated from crypticpy/propulse commit 9d5448878a4de517fdccb0a891a19911ac5c2b6b
+Generated from crypticpy/propulse commit 003a8790d69664bb8191b8918ef2906dd3a2370c
 by scripts/bridge-public.mjs. Do not edit this repository by hand: changes
 are made in the ProPulse repository and published here with each release.
 
-Files copied from that commit (208):
+Files copied from that commit (211):
   LICENSE
   api/_lib/coastDistance.generated.ts
   api/_lib/ductingCoast.ts
@@ -92,6 +92,9 @@ Files copied from that commit (208):
   bridge/package-lock.json
   bridge/package.json
   bridge/scripts/build-package.mjs
+  bridge/scripts/macos-entitlements.plist
+  bridge/scripts/macos-sign.mjs
+  bridge/scripts/macos-sign.node-test.mjs
   bridge/scripts/package-serial.node-test.mjs
   bridge/scripts/package.node-test.mjs
   bridge/src/apiMount.ts

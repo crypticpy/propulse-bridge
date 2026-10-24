@@ -21,9 +21,21 @@ USB. `README.txt` in the download lists the settings.
 | Linux (64-bit PC)                             | `propulse-bridge-linux-x64.tar.gz`   |
 | Linux (ARM, e.g. Raspberry Pi 4/5, 64-bit OS) | `propulse-bridge-linux-arm64.tar.gz` |
 
-The downloads are not yet signed. Windows may show a SmartScreen warning
-("More info", then "Run anyway"); on a Mac, right-click the file and choose
-Open the first time.
+The downloads are not yet signed, so the first run needs one extra step:
+
+- **Windows:** SmartScreen says "Windows protected your PC". Choose
+  "More info", then "Run anyway".
+- **Mac:** macOS blocks the bridge because Apple cannot check it. Open
+  Terminal in the unpacked folder and run this once, then start the bridge:
+
+  ```sh
+  xattr -dr com.apple.quarantine .
+  ./propulse-bridge
+  ```
+
+  Or, after the first block, open System Settings → Privacy & Security
+  and choose "Open Anyway". The bridge may then be blocked a second time
+  for `serialport.node`; allow that too.
 
 Hamlib radios (most non-Icom rigs) also need
 [Hamlib](https://hamlib.github.io/) installed; Icom radios on USB work

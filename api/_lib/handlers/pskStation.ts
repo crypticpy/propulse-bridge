@@ -4,14 +4,20 @@ import { applyRateLimit } from "../rateLimit.js";
 import { spotJsonResponse, spotOptionsResponse } from "../spotResponse.js";
 import {
   canonicalPskCallsign,
+  PSK_STATION_ROW_LIMIT,
+  PSK_STATION_WINDOW_MINUTES,
   type PskStationReport,
   type PskStationSnapshot,
 } from "../../../src/lib/hamclock/pskStation.js";
 import { readSnrToken } from "../../../src/lib/spots/reportedSnr.js";
 
 const REFRESH_MS = 300_000;
-const WINDOW_MS = 86_400_000;
-const ROW_LIMIT = 1_000;
+// PSK Reporter's documented query (https://pskreporter.info/pskdev.html): the
+// last 100 reports over no more than six hours, at most once per five minutes,
+// with an appcontact and a descriptive User-Agent (#5537).
+const WINDOW_MS = PSK_STATION_WINDOW_MINUTES * 60_000;
+const ROW_LIMIT = PSK_STATION_ROW_LIMIT;
+const USER_AGENT = "PROPULSE/1.0 (+https://propulse.cloud)";
 const BYTE_LIMIT = 2 * 1024 * 1024;
 const CACHE_LIMIT = 128;
 const GRID = /^[A-R]{2}\d{2}(?:[A-X]{2}(?:\d{2})?)?$/;
@@ -100,6 +106,7 @@ interface CacheEntry {
 }
 
 type PskStationDiagnostic =
+  | "contact_unset"
   | "claim_failed"
   | "start_window_expired"
   | "provider_fetch_failed"
@@ -123,12 +130,19 @@ export function createPskStationHandler(shared: PskStationCache = sharedPskStati
   const cache = new Map<string, CacheEntry>();
 
   function unavailable(callsign: string, previous?: PskStationSnapshot, retryAt = Date.now() + REFRESH_MS): PskStationSnapshot {
-    return { callsign, reports: previous?.reports ?? [], status: previous?.fetchedAt != null ? "stale" : "unavailable",
+    // Newest first, so a snapshot retained from the former 1,000-row query keeps its newest hundred.
+    return { callsign, reports: previous?.reports.slice(0, ROW_LIMIT) ?? [], status: previous?.fetchedAt != null ? "stale" : "unavailable",
       fetchedAt: previous?.fetchedAt ?? null, checkedAt: Date.now(), retryAt,
-      windowMinutes: 1440, limit: ROW_LIMIT, limited: previous?.limited ?? false, discarded: previous?.discarded ?? 0 };
+      windowMinutes: PSK_STATION_WINDOW_MINUTES, limit: ROW_LIMIT, limited: previous?.limited ?? false, discarded: previous?.discarded ?? 0 };
   }
 
   async function refresh(callsign: string, previous?: PskStationSnapshot): Promise<PskStationSnapshot> {
+    // Unidentified queries are never sent, and never spend the shared lease.
+    const contact = process.env.PSKREPORTER_APP_CONTACT?.trim();
+    if (!contact) {
+      warnPskStation("contact_unset");
+      return unavailable(callsign, previous);
+    }
     let claim: PskStationClaim;
     try {
       claim = await shared.claim(callsign);
@@ -145,7 +159,7 @@ export function createPskStationHandler(shared: PskStationCache = sharedPskStati
       warnPskStation("start_window_expired");
       return unavailable(callsign, retained, claim.retryAt);
     }
-    const result = await retrieve(callsign, retained);
+    const result = await retrieve(callsign, contact, retained);
     // A failed publication never permits another provider call: the durable lease survives.
     try { return await shared.finish(callsign, claim.token, result); }
     catch {
@@ -154,16 +168,17 @@ export function createPskStationHandler(shared: PskStationCache = sharedPskStati
     }
   }
 
-  async function retrieve(callsign: string, previous?: PskStationSnapshot): Promise<PskStationSnapshot> {
+  async function retrieve(callsign: string, contact: string, previous?: PskStationSnapshot): Promise<PskStationSnapshot> {
     const controller = new AbortController();
     const timer = setTimeout(() => controller.abort(), 10_000);
     try {
       const url = new URL("https://retrieve.pskreporter.info/query");
-      url.search = new URLSearchParams({ callsign, flowStartSeconds: "-86400",
-        rptlimit: String(ROW_LIMIT), rronly: "1", noactive: "1" }).toString();
+      url.search = new URLSearchParams({ callsign, flowStartSeconds: String(-WINDOW_MS / 1_000),
+        rptlimit: String(ROW_LIMIT), rronly: "1", noactive: "1", appcontact: contact }).toString();
       let response: Response;
       try {
-        response = await fetch(url, { signal: controller.signal, redirect: "error" });
+        response = await fetch(url, { signal: controller.signal, redirect: "error",
+          headers: { "User-Agent": USER_AGENT } });
       } catch {
         warnPskStation(controller.signal.aborted ? "provider_timeout" : "provider_fetch_failed");
         return unavailable(callsign, previous);
@@ -186,7 +201,7 @@ export function createPskStationHandler(shared: PskStationCache = sharedPskStati
       }
       const checkedAt = Date.now();
       return { callsign, ...parsed, status: "ok", fetchedAt: checkedAt, checkedAt,
-        retryAt: checkedAt + REFRESH_MS, windowMinutes: 1440, limit: ROW_LIMIT };
+        retryAt: checkedAt + REFRESH_MS, windowMinutes: PSK_STATION_WINDOW_MINUTES, limit: ROW_LIMIT };
     } finally {
       clearTimeout(timer);
     }

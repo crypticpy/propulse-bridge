@@ -9,7 +9,7 @@
     "start": "node dist/server.js",
     "dev": "tsc && node dist/server.js",
     "build": "tsc && node ../scripts/bundle-bridge-api.mjs",
-    "test": "npm run build && node --test --test-concurrency=1 dist/civ/session.node-test.js dist/pttSafety.node-test.js dist/rotor.node-test.js dist/wsjtx.node-test.js dist/cluster.node-test.js dist/rig.node-test.js dist/hamlib/hamlib.node-test.js dist/hamlib/bridgeServer.node-test.js dist/hamlib/rotctld.node-test.js dist/rotorDetect.node-test.js dist/linkLoss.node-test.js dist/pttRelease.node-test.js dist/rigConnect.node-test.js dist/catProbe.node-test.js dist/flrig.node-test.js dist/messageTypes.node-test.js dist/bands.node-test.js dist/toolPath.node-test.js dist/audioMatch.node-test.js",
+    "test": "npm run build && node --test --test-concurrency=1 dist/civ/session.node-test.js dist/pttSafety.node-test.js dist/rotor.node-test.js dist/wsjtx.node-test.js dist/cluster.node-test.js dist/rig.node-test.js dist/hamlib/hamlib.node-test.js dist/hamlib/bridgeServer.node-test.js dist/hamlib/rotctld.node-test.js dist/rotorDetect.node-test.js dist/linkLoss.node-test.js dist/pttRelease.node-test.js dist/rigConnect.node-test.js dist/catProbe.node-test.js dist/flrig.node-test.js dist/messageTypes.node-test.js dist/bands.node-test.js dist/toolPath.node-test.js dist/audioMatch.node-test.js scripts/macos-sign.node-test.mjs",
     "package": "node scripts/build-package.mjs",
     "test:package": "npm run package && node --test scripts/package.node-test.mjs",
     "test:package-serial": "node --test scripts/package-serial.node-test.mjs",

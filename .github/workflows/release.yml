@@ -46,13 +46,141 @@ jobs:
         if: matrix.name == 'linux-x64'
         run: npm --prefix bridge test
 
+      # macOS signing and notarization (#5564). Every signing step runs only
+      # when the repository has the signing secrets; without them (forks, or
+      # before the owner sets them) the package is ad-hoc signed as before.
+      # Some but not all of them set is a mistake, so that fails the leg.
+      - name: Signing secrets
+        id: signing
+        if: runner.os == 'macOS'
+        shell: bash
+        env:
+          P12: ${{ secrets.MACOS_CERT_P12_BASE64 }}
+          P12_PASSWORD: ${{ secrets.MACOS_CERT_PASSWORD }}
+          IDENTITY: ${{ secrets.MACOS_SIGN_IDENTITY }}
+          API_KEY: ${{ secrets.APPLE_API_KEY_P8_BASE64 }}
+          API_KEY_ID: ${{ secrets.APPLE_API_KEY_ID }}
+          API_ISSUER: ${{ secrets.APPLE_API_ISSUER_ID }}
+        run: |
+          set=0
+          for v in P12 P12_PASSWORD IDENTITY API_KEY API_KEY_ID API_ISSUER; do
+            [ -n "${!v}" ] && set=$((set + 1))
+          done
+          if [ "$set" = 6 ]; then
+            echo "enabled=true" >> "$GITHUB_OUTPUT"
+            echo "Signing secrets present: Developer ID signing and notarization."
+          elif [ "$set" = 0 ]; then
+            echo "enabled=false" >> "$GITHUB_OUTPUT"
+            echo "No signing secrets: the macOS package is ad-hoc signed."
+          else
+            echo "::error::Only $set of the 6 macOS signing secrets are set; set all of them or none."
+            exit 1
+          fi
+
+      # A keychain of its own for this run, removed by the cleanup step.
+      - name: Import the signing certificate
+        id: keychain
+        if: steps.signing.outputs.enabled == 'true'
+        shell: bash
+        env:
+          P12: ${{ secrets.MACOS_CERT_P12_BASE64 }}
+          P12_PASSWORD: ${{ secrets.MACOS_CERT_PASSWORD }}
+          IDENTITY: ${{ secrets.MACOS_SIGN_IDENTITY }}
+        run: |
+          keychain="$RUNNER_TEMP/propulse-signing.keychain-db"
+          password="$(openssl rand -hex 24)"
+          security create-keychain -p "$password" "$keychain"
+          security set-keychain-settings -lut 21600 "$keychain"
+          security unlock-keychain -p "$password" "$keychain"
+          printf '%s' "$P12" | base64 --decode > "$RUNNER_TEMP/signing.p12"
+          security import "$RUNNER_TEMP/signing.p12" -k "$keychain" \
+            -P "$P12_PASSWORD" -f pkcs12 -T /usr/bin/codesign
+          rm -f "$RUNNER_TEMP/signing.p12"
+          security set-key-partition-list -S apple-tool:,apple:,codesign: \
+            -s -k "$password" "$keychain" >/dev/null
+          # codesign finds the identity only in a keychain on the search list.
+          read -r -a others <<<"$(security list-keychains -d user | tr -d '"' | xargs)"
+          security list-keychains -d user -s "$keychain" "${others[@]}"
+          if ! security find-identity -v -p codesigning "$keychain" | grep -qF "\"$IDENTITY\""; then
+            echo "::error::MACOS_SIGN_IDENTITY is not a valid code signing identity in the imported certificate."
+            security find-identity -v -p codesigning "$keychain"
+            exit 1
+          fi
+          echo "keychain=$keychain" >> "$GITHUB_OUTPUT"
+
+      # On macOS with the signing secrets, build-package.mjs signs
+      # serialport.node and the executable with the Developer ID (hardened
+      # runtime, timestamp, entitlements), so the package test runs on what
+      # is notarized and shipped.
       - name: Build and test the package
+        env:
+          MACOS_SIGN_IDENTITY: ${{ steps.signing.outputs.enabled == 'true' && secrets.MACOS_SIGN_IDENTITY || '' }}
+          MACOS_SIGN_KEYCHAIN: ${{ steps.keychain.outputs.keychain }}
         run: npm --prefix bridge run test:package
 
       # Its stand-in radio needs a pty, which Windows lacks.
       - name: Test the package with a radio on serial
         if: runner.os != 'Windows'
         run: npm --prefix bridge run test:package-serial
+
+      - name: Check the signature
+        if: steps.signing.outputs.enabled == 'true'
+        shell: bash
+        working-directory: bridge/package-out/propulse-bridge-${{ matrix.name }}
+        run: |
+          for f in propulse-bridge serialport.node; do
+            codesign --verify --strict --verbose=2 "$f"
+          done
+          codesign --display --entitlements - --verbose=2 propulse-bridge
+
+      # Notarization takes a zip of the folder. A bare executable cannot be
+      # stapled (stapler handles only apps, disk images and installer
+      # packages), so the ticket stays with Apple and Gatekeeper fetches it
+      # online the first time the download is opened.
+      - name: Notarize
+        if: steps.signing.outputs.enabled == 'true'
+        shell: bash
+        env:
+          API_KEY: ${{ secrets.APPLE_API_KEY_P8_BASE64 }}
+          API_KEY_ID: ${{ secrets.APPLE_API_KEY_ID }}
+          API_ISSUER: ${{ secrets.APPLE_API_ISSUER_ID }}
+        run: |
+          key="$RUNNER_TEMP/notary-key.p8"
+          zip="$RUNNER_TEMP/notarize.zip"
+          printf '%s' "$API_KEY" | base64 --decode > "$key"
+          ditto -c -k --keepParent \
+            "bridge/package-out/propulse-bridge-${{ matrix.name }}" "$zip"
+          notary=(--key "$key" --key-id "$API_KEY_ID" --issuer "$API_ISSUER")
+          result="$(xcrun notarytool submit "$zip" "${notary[@]}" \
+            --wait --timeout 30m --output-format json)" || true
+          echo "$result"
+          id="$(jq -r '.id // empty' <<<"$result" 2>/dev/null || true)"
+          status="$(jq -r '.status // empty' <<<"$result" 2>/dev/null || true)"
+          if [ "$status" != "Accepted" ]; then
+            echo "::error::Notarization was not accepted (status: ${status:-none})."
+            [ -n "$id" ] && xcrun notarytool log "$id" "${notary[@]}"
+            exit 1
+          fi
+
+      # Gatekeeper's own verdict, which checks the notarization ticket online.
+      # `--type execute` rejects any bare command-line tool ("the code is
+      # valid but does not seem to be an app"), notarized or not, so assess
+      # it as `install` and require the notarized source.
+      - name: Check Gatekeeper accepts it
+        if: steps.signing.outputs.enabled == 'true'
+        shell: bash
+        run: |
+          verdict="$(spctl --assess --type install -vv \
+            "bridge/package-out/propulse-bridge-${{ matrix.name }}/propulse-bridge" 2>&1)" || {
+            echo "$verdict"
+            echo "::error::Gatekeeper rejected the executable."
+            exit 1
+          }
+          echo "$verdict"
+          if ! grep -qF "source=Notarized Developer ID" <<<"$verdict"; then
+            echo "::error::Gatekeeper did not see the notarization ticket."
+            exit 1
+          fi
 
       - name: Archive
         shell: bash
@@ -71,6 +199,14 @@ jobs:
           name: propulse-bridge-${{ matrix.name }}
           path: bridge/package-out/propulse-bridge-${{ matrix.name }}.${{ matrix.archive }}
           if-no-files-found: error
+
+      - name: Remove the signing keychain and keys
+        if: always() && steps.signing.outputs.enabled == 'true'
+        shell: bash
+        run: |
+          security delete-keychain "$RUNNER_TEMP/propulse-signing.keychain-db" || true
+          rm -f "$RUNNER_TEMP/signing.p12" "$RUNNER_TEMP/notary-key.p8" \
+            "$RUNNER_TEMP/notarize.zip"
 
   release:
     if: startsWith(github.ref, 'refs/tags/v')

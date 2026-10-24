@@ -28,6 +28,7 @@ import { execFileSync } from "node:child_process";
 import fs from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
+import { codesignCommands, signingFromEnv } from "./macos-sign.mjs";
 
 const bridgeDir = path.resolve(
   path.dirname(fileURLToPath(import.meta.url)),
@@ -190,14 +191,6 @@ execFileSync(seaNode, ["--build-sea", path.basename(seaConfig)], {
   cwd: workDir,
   stdio: "inherit",
 });
-if (process.platform === "darwin") {
-  // Injection invalidates the node binary's signature; arm64 macOS refuses
-  // to run an unsigned binary. Ad-hoc sign until real signing lands.
-  execFileSync("codesign", ["--sign", "-", "--force", exePath], {
-    stdio: "inherit",
-  });
-}
-
 fs.copyFileSync(
   path.join(
     bridgeDir,
@@ -210,7 +203,43 @@ fs.copyFileSync(
   path.join(outDir, "serialport.node"),
 );
 
+if (process.platform === "darwin") {
+  // Injection invalidates the node binary's signature; arm64 macOS refuses
+  // to run an unsigned binary. MACOS_SIGN_IDENTITY (and MACOS_SIGN_KEYCHAIN)
+  // sign with a Developer ID for notarization; without them, ad-hoc.
+  const signing = signingFromEnv();
+  for (const args of codesignCommands({
+    exePath,
+    nativePath: path.join(outDir, "serialport.node"),
+    ...signing,
+  })) {
+    execFileSync("codesign", args, { stdio: "inherit" });
+  }
+  console.log(
+    signing.identity
+      ? `Signed for notarization: ${signing.identity}`
+      : "Ad-hoc signed (no MACOS_SIGN_IDENTITY)",
+  );
+}
+
 const run = process.platform === "win32" ? `.\\${exeName}` : `./${exeName}`;
+// The downloads are unsigned (#5565); signed macOS builds come with #5564.
+const FIRST_RUN = {
+  win32: `This download is not signed yet. If SmartScreen says "Windows protected
+your PC", choose "More info", then "Run anyway".
+`,
+  darwin: `This download is not signed yet, so macOS blocks it the first time.
+Run this once in this folder first:
+
+  xattr -dr com.apple.quarantine .
+
+Or, after the first block, open System Settings > Privacy & Security and
+choose "Open Anyway", once for ${exeName} and once for serialport.node.
+`,
+};
+const firstRun = FIRST_RUN[process.platform]
+  ? `\n${FIRST_RUN[process.platform]}`
+  : "";
 fs.writeFileSync(
   path.join(outDir, "README.txt"),
   `ProPulse Bridge ${pkg.version} (${OS_NAMES[process.platform]} ${process.arch})
@@ -219,7 +248,7 @@ Runtime: Node.js ${seaNodeVersion}, built in. Nothing else to install.
 Run it from this folder:
 
   ${run}
-
+${firstRun}
 Keep serialport.node in the same folder as ${exeName}; the bridge loads it
 from there to talk to radios over USB serial.
 

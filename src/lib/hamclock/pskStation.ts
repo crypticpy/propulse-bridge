@@ -1,3 +1,7 @@
+/** PSK Reporter's documented query bounds (pskdev.html, #5537): six hours, 100 reports. */
+export const PSK_STATION_WINDOW_MINUTES = 360;
+export const PSK_STATION_ROW_LIMIT = 100;
+
 /** A bounded, callsign-specific PSK Reporter snapshot, independent of the sampled global feed. */
 export interface PskStationReport {
   senderCallsign: string;
@@ -18,7 +22,8 @@ export interface PskStationSnapshot {
   fetchedAt: number | null;
   checkedAt: number;
   retryAt: number;
-  windowMinutes: 1440;
+  /** The server's query window: `PSK_STATION_WINDOW_MINUTES` (1440 before #5537). */
+  windowMinutes: number;
   limit: number;
   /** At the retained-row ceiling; upstream completeness is never guaranteed. */
   limited: boolean;
@@ -32,11 +37,12 @@ export function canonicalPskCallsign(value: string): string | null {
     : null;
 }
 
-export const PSK_WINDOWS = [15, 30, 60, 360, 1440] as const;
+/** Local age windows over the one snapshot; the longest is its whole window. */
+export const PSK_WINDOWS = [15, 30, 60, PSK_STATION_WINDOW_MINUTES] as const;
 export type PskWindowMinutes = typeof PSK_WINDOWS[number];
 export type PskDirection = "of" | "by";
 
-/** The shortest local window covering both `minutes` and `minMinutes`; past a day, a day. */
+/** The shortest local window covering both `minutes` and `minMinutes`; past six hours, six hours. */
 export function pskWindowCovering(minutes: PskWindowMinutes, minMinutes: number): PskWindowMinutes {
   const needed = Math.max(minutes, minMinutes);
   return PSK_WINDOWS.find(window => window >= needed) ?? PSK_WINDOWS[PSK_WINDOWS.length - 1];

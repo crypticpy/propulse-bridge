@@ -1,0 +1,17 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<!--
+  Entitlements for the Developer ID signed bridge executable (#5564).
+  The hardened runtime blocks writable-executable memory; V8 (the Node
+  runtime inside the single executable) compiles JavaScript into it.
+  serialport.node is signed by the same identity, so library validation
+  passes without com.apple.security.cs.disable-library-validation.
+-->
+<plist version="1.0">
+<dict>
+  <key>com.apple.security.cs.allow-jit</key>
+  <true/>
+  <key>com.apple.security.cs.allow-unsigned-executable-memory</key>
+  <true/>
+</dict>
+</plist>
