@@ -113,7 +113,10 @@ test("the package reads an Icom radio's answers over serial as they come", async
   const deadline = Date.now() + 15_000;
   for (;;) {
     try {
-      ws = new WebSocket(`ws://127.0.0.1:${port}`);
+      ws = new WebSocket(`ws://127.0.0.1:${port}`, {
+        // The bridge admits only ProPulse pages (#5647); this is the dev app.
+        origin: "http://localhost:5173",
+      });
       ws.on("message", (raw) => messages.push(JSON.parse(String(raw))));
       await new Promise((resolve, reject) => {
         ws.once("open", resolve);

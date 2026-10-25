@@ -57,6 +57,7 @@ import { handleApiRequest } from "./apiMount.js";
 import { handleSettingsSyncRequest } from "./settingsSync.js";
 import { startLanDiscovery, stopLanDiscovery } from "./lanDiscovery.js";
 import { isAllowedHost } from "./hostGuard.js";
+import { createConnectionGate, originPolicyFromEnv } from "./originGuard.js";
 import { HAMLIB_MESSAGE_TYPES, HamlibService } from "./hamlib/service.js";
 import {
   ROTATOR_MESSAGE_TYPES,
@@ -3966,6 +3967,9 @@ function handleFt8TxStop(
  * 1. Localhost binding prevents remote connections entirely
  * 2. The bridge controls local rig hardware (CAT/CI-V) — no sensitive data
  * 3. Adding auth would complicate the setup for ham operators
+ * Localhost binding does not stop a web page in the operator's browser from
+ * opening the socket, so every upgrade also passes the Origin and Host guard
+ * (originGuard.ts, #5647).
  * If network-exposed operation is ever needed, add token-based auth first.
  */
 function startServer(): void {
@@ -3980,6 +3984,19 @@ function startServer(): void {
     host: config.host,
     port: config.port,
   });
+
+  // Only ProPulse pages may drive the rig (#5647): see originGuard.ts.
+  const originPolicy = originPolicyFromEnv(process.env, {
+    staticPort: STATIC_PORT,
+    staticHost: STATIC_HOST,
+    wsHost: config.host,
+  });
+  if (originPolicy.invalid.length > 0) {
+    logger.warn("Ignoring invalid BRIDGE_ALLOWED_ORIGINS entries", {
+      invalid: originPolicy.invalid,
+    });
+  }
+  const admitConnection = createConnectionGate(originPolicy, logger.warn);
 
   wss.on("listening", () => {
     startStaticServer();
@@ -4026,6 +4043,7 @@ function startServer(): void {
   });
 
   wss.on("connection", (socket, request) => {
+    if (!admitConnection(socket, request)) return;
     const clientId = generateClientId();
     const remoteAddress = request.socket.remoteAddress ?? "unknown";
 

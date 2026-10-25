@@ -129,7 +129,10 @@ async function startBridge(install) {
 
 /** Open a WebSocket and collect messages; `next(pred)` waits for a matching one. */
 async function connect(port) {
-  const ws = new WebSocket(`ws://127.0.0.1:${port}`);
+  const ws = new WebSocket(`ws://127.0.0.1:${port}`, {
+    // The bridge admits only ProPulse pages (#5647); this is the dev app.
+    origin: "http://localhost:5173",
+  });
   const seen = [];
   const waiters = [];
   ws.on("message", (raw) => {
@@ -267,6 +270,22 @@ test("the executable embeds no path from the build machine", () => {
     -1,
     `${exeName} contains the build path ${repoRoot}`,
   );
+});
+
+test("the package refuses a WebSocket from a page that is not ProPulse (#5647)", async () => {
+  const closed = await new Promise((resolve, reject) => {
+    const ws = new WebSocket(`ws://127.0.0.1:${bridge.port}`, {
+      origin: "https://evil.example",
+    });
+    ws.on("message", (raw) =>
+      reject(new Error(`unknown Origin was admitted: ${String(raw)}`)),
+    );
+    ws.once("close", (code, reason) =>
+      resolve({ code, reason: reason.toString() }),
+    );
+    ws.once("error", reject);
+  });
+  assert.deepEqual(closed, { code: 1008, reason: "Origin not allowed" });
 });
 
 test("the bridge is still running after all of the above", () => {

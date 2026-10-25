@@ -1,6 +1,6 @@
 {
   "name": "propulse-bridge-source",
-  "version": "0.1.0",
+  "version": "0.1.1",
   "private": true,
   "license": "AGPL-3.0-only",
   "description": "Source of ProPulse Bridge. The bridge is in bridge/; the rest is the /api code it bundles.",

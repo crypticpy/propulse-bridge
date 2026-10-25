@@ -41,6 +41,11 @@ Hamlib radios (most non-Icom rigs) also need
 [Hamlib](https://hamlib.github.io/) installed; Icom radios on USB work
 without it.
 
+Only ProPulse web pages may connect: the bridge refuses any other site open in
+your browser. To use ProPulse from another address, such as your own build,
+list it in `BRIDGE_ALLOWED_ORIGINS`, comma separated
+(`BRIDGE_ALLOWED_ORIGINS=https://shack.example.org`).
+
 ## Radios
 
 - **Icom** radios with CI-V over USB are driven directly (tested on an

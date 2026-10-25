@@ -1,9 +1,9 @@
-ProPulse Bridge 0.1.0
-Generated from crypticpy/propulse commit 003a8790d69664bb8191b8918ef2906dd3a2370c
+ProPulse Bridge 0.1.1
+Generated from crypticpy/propulse commit 6d311494d396d03d54d959d67ba737183eda0c9b
 by scripts/bridge-public.mjs. Do not edit this repository by hand: changes
 are made in the ProPulse repository and published here with each release.
 
-Files copied from that commit (211):
+Files copied from that commit (214):
   LICENSE
   api/_lib/coastDistance.generated.ts
   api/_lib/ductingCoast.ts
@@ -151,6 +151,8 @@ Files copied from that commit (211):
   bridge/src/lanDiscovery.ts
   bridge/src/linkLoss.node-test.ts
   bridge/src/messageTypes.node-test.ts
+  bridge/src/originGuard.node-test.ts
+  bridge/src/originGuard.ts
   bridge/src/pttRelease.node-test.ts
   bridge/src/pttSafety.node-test.ts
   bridge/src/pttSafety.ts
@@ -169,6 +171,7 @@ Files copied from that commit (211):
   bridge/src/toolPath.ts
   bridge/src/types.ts
   bridge/src/usbTopology.ts
+  bridge/src/wsOrigin.node-test.ts
   bridge/src/wsjtx.node-test.ts
   bridge/src/wsjtx.ts
   bridge/src/wsjtxEmitter.ts

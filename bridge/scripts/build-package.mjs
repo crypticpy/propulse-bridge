@@ -262,6 +262,8 @@ optional, are environment variables:
   BRIDGE_DATA_DIR      where settings are kept (default ~/.propulse)
   BRIDGE_ROTOR         unset: detect rotctld; 1: always on; 0: off
   ROTCTLD_HOST, ROTCTLD_PORT   rotctld address (default 127.0.0.1:4533)
+  BRIDGE_ALLOWED_ORIGINS       extra web pages allowed to connect, comma
+                               separated (e.g. https://shack.example.org)
 
 The web app server on BRIDGE_STATIC_PORT starts only when a frontend-dist
 folder (a built ProPulse web app) sits beside ${exeName}.

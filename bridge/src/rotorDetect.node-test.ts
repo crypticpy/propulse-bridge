@@ -253,7 +253,10 @@ function describeEnvelope(m: Envelope): string {
 async function openClient(port: number) {
   for (let i = 0; i < 100; i++) {
     try {
-      const ws = new WebSocket(`ws://127.0.0.1:${port}`);
+      const ws = new WebSocket(`ws://127.0.0.1:${port}`, {
+        // The bridge admits only ProPulse pages (#5647); this is the dev app.
+        origin: "http://localhost:5173",
+      });
       // Attach before `open` resolves: anything the bridge sends in that
       // gap (welcome, the seeded status, an early ack) is otherwise lost
       // for good, and the next waitFor sits out the full 20 s (04e1d4f

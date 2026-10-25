@@ -101,7 +101,10 @@ interface Envelope {
 async function openClient(port: number) {
   for (let i = 0; i < 100; i++) {
     try {
-      const ws = new WebSocket(`ws://127.0.0.1:${port}`);
+      const ws = new WebSocket(`ws://127.0.0.1:${port}`, {
+        // The bridge admits only ProPulse pages (#5647); this is the dev app.
+        origin: "http://localhost:5173",
+      });
       // Attach before `open` resolves: ws hands on a frame that arrived with
       // the upgrade response (the welcome, a broadcast) on nextTick, ahead of
       // the promise continuation, so a listener added after the await never

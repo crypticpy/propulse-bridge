@@ -86,6 +86,7 @@ Configuration is done via environment variables:
 | `BRIDGE_ROTOR` | _(unset)_   | Unset: detect a rotctld. `1`: always on. `0`: off |
 | `ROTCTLD_HOST` | `127.0.0.1` | rotctld host                                     |
 | `ROTCTLD_PORT` | `4533`      | rotctld port                                     |
+| `BRIDGE_ALLOWED_ORIGINS` | _(unset)_ | Extra web page origins allowed to connect, comma separated |
 
 With `BRIDGE_ROTOR` unset the bridge looks for a rotator at
 `ROTCTLD_HOST:ROTCTLD_PORT` (or the endpoint a client set with
@@ -162,6 +163,19 @@ This design ensures that:
 1. CAT control commands cannot be issued remotely
 2. Contest data cannot be intercepted over the network
 3. The bridge cannot be used as an attack vector
+
+Binding to localhost does not stop a web page in your own browser from
+opening `ws://127.0.0.1:9867`, so the bridge also checks the `Origin` of every
+WebSocket connection. It admits only ProPulse: `https://propulse.cloud`,
+`https://propulse.vercel.app`, its own web app on `BRIDGE_STATIC_PORT`
+(`http://127.0.0.1:3173`, `http://localhost:3173`), and the dev servers on
+`localhost` ports 5173 and 5200-5399. Any other page, a connection with no
+Origin, or a Host header that does not name this machine is closed with code
+1008 and logged once. To run ProPulse from another address (a self-hosted
+build, or the unpacked Chrome extension as `chrome-extension://<id>`), list it
+in `BRIDGE_ALLOWED_ORIGINS`, e.g.
+`BRIDGE_ALLOWED_ORIGINS=https://shack.example.org`. Scripts must send one of
+these origins too.
 
 If you need remote access (e.g., for multi-computer setups), use a secure tunnel:
 
@@ -247,14 +261,17 @@ After connection, the server sends a welcome message:
 Using websocat:
 
 ```bash
-websocat ws://127.0.0.1:9867
+websocat --origin http://localhost:5173 ws://127.0.0.1:9867
 ```
 
 Using Node.js:
 
 ```javascript
 const WebSocket = require("ws");
-const ws = new WebSocket("ws://127.0.0.1:9867");
+// The bridge admits only ProPulse origins (see Security).
+const ws = new WebSocket("ws://127.0.0.1:9867", {
+  origin: "http://localhost:5173",
+});
 
 ws.on("open", () => {
   const msg = {
